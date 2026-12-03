@@ -8,6 +8,7 @@ from app.scrapers._helpers import (
     UA,
     fetch_tiktok_search_via_playwright,
     normalize_tiktok_item,
+    report_progress,
     run_coro_sync,
 )
 
@@ -70,7 +71,8 @@ def scrape_pyktok(
     results: List[Dict[str, Any]] = []
     seen_ids: set = set()
 
-    for url in target_urls[:max_records]:
+    total_urls_to_check = min(len(target_urls), max_records)
+    for idx, url in enumerate(target_urls[:max_records], 1):
         enriched_item = None
         try:
             meta = _fetch_tiktok_universal_json(url, cookies=req_cookies)
@@ -104,5 +106,7 @@ def scrape_pyktok(
             doc["raw_data"]["collect_count"] = stats.get("collectCount")
         doc["raw_data"]["extracted_by"] = "tiktok_rehydration_json"
         results.append(doc)
+        if idx % 4 == 0 or len(results) >= max_records:
+            report_progress(len(results), max_records, f"Pyktok metadata: {len(results):,}/{total_urls_to_check}")
 
     return results

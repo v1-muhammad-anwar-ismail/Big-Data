@@ -1,0 +1,4 @@
+sentiment_bucket,total_rows,avg_likes,avg_headline_len,avg_content_len
+Netral,18688,1124.6,82.5,206.9
+Negatif,15703,182.36,83.1,224.1
+Positif,5609,1725.28,88.9,269.1

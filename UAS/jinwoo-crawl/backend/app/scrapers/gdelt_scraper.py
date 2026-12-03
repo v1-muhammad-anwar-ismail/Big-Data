@@ -20,6 +20,7 @@ from app.scrapers._helpers import (
     is_within_years,
     make_doc_id,
     matches_keyword,
+    report_progress,
 )
 
 _GDELT_LOCK = threading.Lock()
@@ -221,7 +222,14 @@ def _fetch_gkg_zip(zip_url: str, keyword: str, year_range: int) -> List[Dict[str
     return found
 
 
-def _scrape_gdelt_master_feeds(keyword: str, max_needed: int, year_range: int, seen_urls: set) -> List[Dict[str, Any]]:
+def _scrape_gdelt_master_feeds(
+    keyword: str,
+    max_needed: int,
+    year_range: int,
+    seen_urls: set,
+    progress_base: int = 0,
+    total_target: int = 0,
+) -> List[Dict[str, Any]]:
     """Ambil berita nyata dari file GDELT 2.0 Master CSV/GKG Feed (lastupdate + recent 15-min slices)."""
     zip_urls: List[str] = []
     base_ts: datetime | None = None
@@ -260,6 +268,7 @@ def _scrape_gdelt_master_feeds(keyword: str, max_needed: int, year_range: int, s
                 results.append(it)
                 if len(results) >= max_needed:
                     break
+            report_progress(progress_base + len(results), total_target, f"GDELT GKG: {len(results):,} artikel")
             if len(results) >= max_needed:
                 break
     print(f"[GDELT Master] Selesai: {len(results)} artikel GKG cocok.", flush=True)
@@ -334,7 +343,14 @@ def _fetch_detik_page(keyword: str, page_num: int, year_range: int, year_slice: 
         return {"page": page_num, "items": [], "empty": False, "cutoff": False}
 
 
-def _scrape_detik_search(keyword: str, max_needed: int, year_range: int, seen_urls: set) -> List[Dict[str, Any]]:
+def _scrape_detik_search(
+    keyword: str,
+    max_needed: int,
+    year_range: int,
+    seen_urls: set,
+    progress_base: int = 0,
+    total_target: int = 0,
+) -> List[Dict[str, Any]]:
     """Detik.com real full-text search across archives (yearly windows for high targets)."""
     results: List[Dict[str, Any]] = []
     now_year = datetime.now(timezone.utc).year
@@ -381,6 +397,7 @@ def _scrape_detik_search(keyword: str, max_needed: int, year_range: int, seen_ur
                         stop_slice = True
                         break
 
+                report_progress(progress_base + len(results), total_target, f"Detik {yr_label}: {len(results):,} artikel")
                 if len(results) > prev_len and (start_p == 1 or ((start_p - 1) // batch_size) % 3 == 0):
                     print(f"[Detik Search {yr_label}] Hal {start_p}-{end_p}: total {len(results)} artikel", flush=True)
                 stale_batches = 0 if len(results) > prev_len else (stale_batches + 1)
@@ -449,7 +466,14 @@ def _fetch_kompas_page(keyword: str, page_num: int, year_range: int) -> Dict[str
         return {"page": page_num, "items": [], "empty": False, "cutoff": False}
 
 
-def _scrape_kompas_search(keyword: str, max_needed: int, year_range: int, seen_urls: set) -> List[Dict[str, Any]]:
+def _scrape_kompas_search(
+    keyword: str,
+    max_needed: int,
+    year_range: int,
+    seen_urls: set,
+    progress_base: int = 0,
+    total_target: int = 0,
+) -> List[Dict[str, Any]]:
     """Ambil arsip berita Kompas.com secara paralel per batch."""
     results: List[Dict[str, Any]] = []
     max_pages = min(160, max(2, (max_needed // 20) + 2))
@@ -485,6 +509,7 @@ def _scrape_kompas_search(keyword: str, max_needed: int, year_range: int, seen_u
                     stop_crawling = True
                     break
 
+            report_progress(progress_base + len(results), total_target, f"Kompas Hal {start_p}-{end_p}: {len(results):,} artikel")
             print(f"[Kompas Search] Halaman {start_p}-{end_p}: terkumpul {len(results)} artikel", flush=True)
             stale_batches = 0 if len(results) > prev_len else (stale_batches + 1)
             if stop_crawling or stale_batches >= 2:
@@ -540,7 +565,14 @@ def _fetch_antara_page(keyword: str, page_num: int, year_range: int) -> List[Dic
     return items
 
 
-def _scrape_antara_search(keyword: str, max_needed: int, year_range: int, seen_urls: set) -> List[Dict[str, Any]]:
+def _scrape_antara_search(
+    keyword: str,
+    max_needed: int,
+    year_range: int,
+    seen_urls: set,
+    progress_base: int = 0,
+    total_target: int = 0,
+) -> List[Dict[str, Any]]:
     results: List[Dict[str, Any]] = []
     max_pages = min(120, max(2, (max_needed // 10) + 1))
     batch_size = 8
@@ -560,7 +592,9 @@ def _scrape_antara_search(keyword: str, max_needed: int, year_range: int, seen_u
                     seen_urls.add(cu)
                     results.append(item)
                     if len(results) >= max_needed:
+                        report_progress(progress_base + len(results), total_target, f"Antara Hal {start_p}-{end_p}: {len(results):,} artikel")
                         return results
+            report_progress(progress_base + len(results), total_target, f"Antara Hal {start_p}-{end_p}: {len(results):,} artikel")
             stale_batches = 0 if len(results) > prev_len else (stale_batches + 1)
             if stale_batches >= 2:
                 break
@@ -568,7 +602,14 @@ def _scrape_antara_search(keyword: str, max_needed: int, year_range: int, seen_u
     return results
 
 
-def _scrape_indonesian_rss(keyword: str, max_needed: int, year_range: int, seen_urls: set) -> List[Dict[str, Any]]:
+def _scrape_indonesian_rss(
+    keyword: str,
+    max_needed: int,
+    year_range: int,
+    seen_urls: set,
+    progress_base: int = 0,
+    total_target: int = 0,
+) -> List[Dict[str, Any]]:
     results: List[Dict[str, Any]] = []
     feeds = [
         ("antaranews.com", "https://www.antaranews.com/rss/terkini.xml"),
@@ -621,6 +662,7 @@ def _scrape_indonesian_rss(keyword: str, max_needed: int, year_range: int, seen_
                 ))
                 if len(results) >= max_needed:
                     break
+            report_progress(progress_base + len(results), total_target, f"RSS {domain}: {len(results):,} artikel")
         except Exception as e:
             print(f"[RSS News] Error {domain}: {e}")
     return results
@@ -632,22 +674,24 @@ def scrape_gdelt(keyword: str = "karhutla", max_records: int = 30, timespan: str
     seen_urls: set = set()
     results: List[Dict[str, Any]] = []
 
+    report_progress(0, max_records, "GDELT API 2.0")
     results.extend(_scrape_gdelt_api(keyword, max_records, timespan, seen_urls))
+    report_progress(len(results), max_records, f"GDELT API: {len(results):,} artikel")
 
     if len(results) < max_records:
-        results.extend(_scrape_gdelt_master_feeds(keyword, max_records - len(results), year_range, seen_urls))
+        results.extend(_scrape_gdelt_master_feeds(keyword, max_records - len(results), year_range, seen_urls, len(results), max_records))
 
     if len(results) < max_records:
-        results.extend(_scrape_detik_search(keyword, max_records - len(results), year_range, seen_urls))
+        results.extend(_scrape_detik_search(keyword, max_records - len(results), year_range, seen_urls, len(results), max_records))
 
     if len(results) < max_records:
-        results.extend(_scrape_kompas_search(keyword, max_records - len(results), year_range, seen_urls))
+        results.extend(_scrape_kompas_search(keyword, max_records - len(results), year_range, seen_urls, len(results), max_records))
 
     if len(results) < max_records:
-        results.extend(_scrape_antara_search(keyword, max_records - len(results), year_range, seen_urls))
+        results.extend(_scrape_antara_search(keyword, max_records - len(results), year_range, seen_urls, len(results), max_records))
 
     if len(results) < max_records:
-        results.extend(_scrape_indonesian_rss(keyword, max_records - len(results), year_range, seen_urls))
+        results.extend(_scrape_indonesian_rss(keyword, max_records - len(results), year_range, seen_urls, len(results), max_records))
 
     return results[:max_records]
 

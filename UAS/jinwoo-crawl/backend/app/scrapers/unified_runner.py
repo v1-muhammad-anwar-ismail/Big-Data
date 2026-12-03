@@ -1,8 +1,15 @@
 import time
-from typing import List, Dict, Any, Optional
+from typing import Any, Callable, Dict, List, Optional
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from app.database import get_existing_identity_maps, save_scraped_items
-from app.scrapers._helpers import canonicalize_url, compute_content_hash, is_spam_or_judol
+from app.scrapers._helpers import (
+    canonicalize_url,
+    compute_content_hash,
+    is_spam_or_judol,
+    report_progress,
+    reset_progress_callback,
+    set_progress_callback,
+)
 from app.scrapers.gdelt_scraper import scrape_gdelt
 from app.scrapers.tiktok_search_scraper import scrape_tiktok_search
 from app.scrapers.pyktok_scraper import scrape_pyktok
@@ -51,18 +58,28 @@ def _dedup_and_clean_items(tool_name: str, items: List[Dict[str, Any]], check_db
         cleaned.append(it)
     return cleaned
 
-def run_single_scraper(tool_name: str, keyword: str, count: int = 10, year_range: int = 5, save_to_db: bool = True) -> Dict[str, Any]:
+def run_single_scraper(
+    tool_name: str,
+    keyword: str,
+    count: int = 10,
+    year_range: int = 5,
+    save_to_db: bool = True,
+    progress_callback: Optional[Callable[[int, int, str], None]] = None,
+) -> Dict[str, Any]:
     if tool_name not in SCRAPER_DISPATCHER:
         return {"tool": tool_name, "status": "error", "message": f"Tool '{tool_name}' tidak dikenal", "items": []}
 
     t0 = time.time()
     print(f"[JinwooCrawl] -> Memulai {tool_name} | keyword='{keyword}' | target={count} | rentang={year_range}y", flush=True)
+    cb_token = set_progress_callback(progress_callback)
     try:
+        report_progress(0, count, f"Memulai {tool_name}...")
         fn = SCRAPER_DISPATCHER[tool_name]
         raw_items = fn(keyword, count, year_range)
         items = _dedup_and_clean_items(tool_name, raw_items, check_db=save_to_db)
         inserted_count = 0
         if save_to_db and items:
+            report_progress(len(items), count, f"Menyimpan {len(items):,} data unik ke MongoDB...")
             save_result = save_scraped_items(items)
             inserted_count = save_result.get("inserted_count", 0)
 
@@ -89,6 +106,8 @@ def run_single_scraper(tool_name: str, keyword: str, count: int = 10, year_range
             "message": str(e),
             "items": []
         }
+    finally:
+        reset_progress_callback(cb_token)
 
 def run_selected_scrapers(
     tool_names: List[str],

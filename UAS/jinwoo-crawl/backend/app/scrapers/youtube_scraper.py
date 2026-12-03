@@ -12,6 +12,7 @@ from app.scrapers._helpers import (
     is_spam_or_judol,
     is_within_years,
     make_doc_id,
+    report_progress,
 )
 
 
@@ -230,6 +231,7 @@ def scrape_youtube_api(keyword: str = "karhutla", max_results: int = 15, year_ra
             if len(results) >= video_cap:
                 break
 
+        report_progress(len(results), target, f"Video YouTube: {len(results):,}/{video_cap:,}")
         page_token = search_response.get("nextPageToken")
         if not page_token:
             break
@@ -271,6 +273,8 @@ def scrape_youtube_api(keyword: str = "karhutla", max_results: int = 15, year_ra
                             results.append(c_item)
                     except Exception:
                         pass
+                    if done_vids % 5 == 0 or len(results) >= target:
+                        report_progress(len(results), target, f"Komentar YouTube: {len(results):,}/{target:,}")
                     if done_vids % 25 == 0 or len(results) >= target:
                         print(
                             f"[YouTube API] Progres total (video + komentar): {len(results):,}/{target:,} ({time.time() - t_cmt:.1f}s)",

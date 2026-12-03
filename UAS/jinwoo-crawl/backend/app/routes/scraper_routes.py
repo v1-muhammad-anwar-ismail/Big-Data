@@ -121,7 +121,29 @@ def start_single_scrape_job(req: SingleScrapeRequest):
         ]
         for k in stale_keys:
             _SCRAPE_JOBS.pop(k, None)
-        _SCRAPE_JOBS[job_id] = {"job_id": job_id, "status": "running", "tool": req.tool, "started_at": now}
+        _SCRAPE_JOBS[job_id] = {
+            "job_id": job_id,
+            "status": "running",
+            "tool": req.tool,
+            "target": req.count,
+            "progress_count": 0,
+            "progress_percent": 0,
+            "progress_detail": "Menyiapkan scraper...",
+            "started_at": now,
+        }
+
+    def _on_progress(collected: int, target: int, detail: str) -> None:
+        tgt = max(1, target or req.count)
+        pct = min(98, int((collected / tgt) * 100)) if collected > 0 else 0
+        with _JOBS_LOCK:
+            cur = _SCRAPE_JOBS.get(job_id)
+            if cur and cur.get("status") == "running":
+                cur["progress_count"] = max(cur.get("progress_count", 0), collected)
+                cur["target"] = tgt
+                cur["progress_percent"] = max(cur.get("progress_percent", 0), pct)
+                if detail:
+                    cur["progress_detail"] = detail
+                cur["updated_at"] = time.time()
 
     def _worker():
         try:
@@ -131,6 +153,7 @@ def start_single_scrape_job(req: SingleScrapeRequest):
                 count=req.count,
                 year_range=req.year_range,
                 save_to_db=req.save_to_db,
+                progress_callback=_on_progress,
             )
         except Exception as e:
             res = {"tool": req.tool, "status": "error", "count": 0, "message": str(e), "items": []}

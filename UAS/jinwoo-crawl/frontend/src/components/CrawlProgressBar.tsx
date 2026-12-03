@@ -159,7 +159,10 @@ export const CrawlProgressBar: React.FC<CrawlProgressBarProps> = ({ progress, on
               <span className="truncate font-medium">{info.name}</span>
               <div className="shrink-0 flex items-center whitespace-nowrap">
                 {info.status === 'running' && (
-                  <RefreshCw className="w-3.5 h-3.5 sm:w-3 sm:h-3 text-red-400 animate-spin" />
+                  <span className="inline-flex items-center gap-1.5 text-rose-300 font-bold">
+                    {info.count > 0 && <span>+{info.count.toLocaleString('id-ID')}</span>}
+                    <RefreshCw className="w-3.5 h-3.5 sm:w-3 sm:h-3 text-red-400 animate-spin" />
+                  </span>
                 )}
                 {info.status === 'success' && (
                   <span className="text-emerald-400 font-bold">+{info.count}</span>

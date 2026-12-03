@@ -13,6 +13,7 @@ from app.scrapers._helpers import (
     launch_chromium,
     make_doc_id,
     matches_keyword,
+    report_progress,
     run_coro_sync,
 )
 
@@ -194,6 +195,7 @@ async def _scrape_fb_playwright(pages: List[str], keyword: str, max_posts: int, 
                                 except Exception:
                                     pass
                     gql_texts.clear()
+                    report_progress(min(len(stories), max_posts), max_posts, f"Facebook {pg_name}: {len(stories)} kandidat")
                 except Exception as e:
                     print(f"[Facebook Playwright] Page {pg_name} error: {e}")
 

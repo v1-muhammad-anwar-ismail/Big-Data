@@ -20,6 +20,16 @@ export const getApiBaseUrl = (): string => {
 
 const BASE_URL = getApiBaseUrl();
 
+export interface ScrapeJobProgress {
+  job_id: string;
+  status: string;
+  tool: string;
+  target?: number;
+  progress_count?: number;
+  progress_percent?: number;
+  progress_detail?: string;
+}
+
 async function extractErrorDetail(res: Response, fallback: string): Promise<string> {
   try {
     const body = await res.json();
@@ -46,7 +56,13 @@ export const api = {
     return res.json();
   },
 
-  async runSingleScraper(tool: string, keyword: string, count: number = 10, year_range: number = 5): Promise<any> {
+  async runSingleScraper(
+    tool: string,
+    keyword: string,
+    count: number = 10,
+    year_range: number = 5,
+    onProgress?: (progress: ScrapeJobProgress) => void
+  ): Promise<any> {
     const startRes = await fetch(`${BASE_URL}/api/scrape/start`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -74,6 +90,9 @@ export const api = {
         const jobData = await pollRes.json();
         if (jobData.status === 'done') {
           return jobData.result;
+        }
+        if (onProgress) {
+          onProgress(jobData);
         }
       } catch (err: any) {
         if (err?.message?.includes('job lost')) throw err;

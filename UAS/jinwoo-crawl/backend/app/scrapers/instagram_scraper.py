@@ -16,6 +16,7 @@ from app.scrapers._helpers import (
     launch_chromium,
     make_doc_id,
     matches_keyword,
+    report_progress,
     run_coro_sync,
 )
 
@@ -384,6 +385,11 @@ async def _scrape_instagram_playwright(keyword: str, max_posts: int, year_range:
                         f"[IG Playwright] auth={use_cookie} gql={len(gql_media)} dom={len(candidate_links)} harvested={len(results_by_code)}",
                         flush=True,
                     )
+                    report_progress(
+                        len(results_by_code),
+                        max_posts,
+                        f"Instagram: {len(results_by_code):,} post ({len(candidate_links)} tautan)",
+                    )
 
                     # 2. Visit remaining DOM post pages sequentially only if needed (low RAM for 2GB STB)
                     if len(results_by_code) < max_posts and candidate_links:
@@ -447,6 +453,7 @@ async def _scrape_instagram_playwright(keyword: str, max_posts: int, year_range:
                                     likes=parsed["likes"],
                                     comments=parsed["comments"],
                                 )
+                                report_progress(len(results_by_code), max_posts, f"Instagram: {len(results_by_code):,} post")
                             except Exception:
                                 continue
 

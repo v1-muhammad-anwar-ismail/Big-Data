@@ -1,13 +1,14 @@
 """Shared helpers for real-data scraping across JinwooCrawl scrapers."""
 import asyncio
 import concurrent.futures
+import contextvars
 import hashlib
 import json
 import os
 import re
 import time
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 UA = (
@@ -159,6 +160,28 @@ def is_spam_or_judol(text: str, title: str = "", url: str = "") -> bool:
     return False
 
 
+_PROGRESS_CB: contextvars.ContextVar[Optional[Callable[[int, int, str], None]]] = contextvars.ContextVar(
+    "_PROGRESS_CB", default=None
+)
+
+
+def set_progress_callback(cb: Optional[Callable[[int, int, str], None]]) -> contextvars.Token:
+    return _PROGRESS_CB.set(cb)
+
+
+def reset_progress_callback(token: contextvars.Token) -> None:
+    _PROGRESS_CB.reset(token)
+
+
+def report_progress(collected: int, target: int = 0, detail: str = "") -> None:
+    cb = _PROGRESS_CB.get()
+    if cb is not None:
+        try:
+            cb(max(0, int(collected)), max(0, int(target)), detail)
+        except Exception:
+            pass
+
+
 def run_coro_sync(coro):
     """Run an async coroutine safely even inside an active event loop thread."""
     try:
@@ -166,8 +189,9 @@ def run_coro_sync(coro):
     except RuntimeError:
         loop = None
     if loop and loop.is_running():
+        ctx = contextvars.copy_context()
         with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
-            return pool.submit(asyncio.run, coro).result()
+            return pool.submit(ctx.run, asyncio.run, coro).result()
     return asyncio.run(coro)
 
 
@@ -332,6 +356,7 @@ async def fetch_tiktok_search_via_playwright(
                             await page.wait_for_timeout(2000)
                         if not captured:
                             await _extract_dom(q)
+                        report_progress(min(len(captured), max_records), max_records, f"TikTok Search: {len(captured):,} item")
                         title_dbg = ""
                         if not captured:
                             try:

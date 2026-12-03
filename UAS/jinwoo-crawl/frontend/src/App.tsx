@@ -174,12 +174,32 @@ export const App: React.FC = () => {
         currentToolName: toolName,
         toolStatuses: {
           ...prev.toolStatuses,
-          [toolId]: { ...prev.toolStatuses[toolId], status: 'running' }
+          [toolId]: { ...prev.toolStatuses[toolId], status: 'running', count: 0 }
         }
       }));
 
       try {
-        const res = await api.runSingleScraper(toolId, keyword, countPerTool, yearRange);
+        const res = await api.runSingleScraper(toolId, keyword, countPerTool, yearRange, (prog) => {
+          const liveCount = Math.max(0, prog.progress_count || 0);
+          const toolFrac = Math.min(0.98, Math.max(0, (prog.progress_percent || 0) / 100));
+          const livePercent = Math.min(99, Math.round(((completedCount + toolFrac) / selectedTools.length) * 100));
+          const detail = (prog.progress_detail || '').trim();
+          setCrawlProgress(prev => ({
+            ...prev,
+            currentToolName: detail ? `${toolName} — ${detail}` : toolName,
+            totalCollected: runningCollected + liveCount,
+            percent: Math.max(prev.percent, livePercent),
+            toolStatuses: {
+              ...prev.toolStatuses,
+              [toolId]: {
+                ...prev.toolStatuses[toolId],
+                status: 'running',
+                count: liveCount,
+                message: detail || toolName
+              }
+            }
+          }));
+        });
         const count = res.count || 0;
         const toolStatus = res.status === 'error' ? 'error' : (count > 0 ? 'success' : 'empty');
         runningCollected += count;
@@ -191,7 +211,7 @@ export const App: React.FC = () => {
           ...prev,
           completedTools: completedCount,
           totalCollected: runningCollected,
-          percent: currentPercent,
+          percent: Math.max(prev.percent, currentPercent),
           toolStatuses: {
             ...prev.toolStatuses,
             [toolId]: { ...prev.toolStatuses[toolId], status: toolStatus, count, message: res.message || '' }
@@ -213,7 +233,8 @@ export const App: React.FC = () => {
         setCrawlProgress(prev => ({
           ...prev,
           completedTools: completedCount,
-          percent: currentPercent,
+          totalCollected: runningCollected,
+          percent: Math.max(prev.percent, currentPercent),
           toolStatuses: {
             ...prev.toolStatuses,
             [toolId]: { ...prev.toolStatuses[toolId], status: 'error', count: 0, message: err?.message || 'Request error' }

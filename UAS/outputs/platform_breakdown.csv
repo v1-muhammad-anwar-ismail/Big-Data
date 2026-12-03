@@ -1,0 +1,16 @@
+keyword,platform,record_type,total_rows,unique_authors,avg_views,avg_likes,avg_sentiment,avg_headline_len,avg_content_len
+GTA VI,News,article,228,31,0.0,0.0,0.0577,62.1,137.2
+GTA VI,YouTube,comment,7321,7137,0.0,447.54,0.0802,83.6,161.1
+GTA VI,YouTube,video,451,339,2521335.18,48016.09,0.0554,48.6,614.1
+Jen-Hsun Huang,News,article,12,6,0.0,0.0,0.0833,65.4,135.2
+Jen-Hsun Huang,YouTube,comment,7496,7324,0.0,186.78,-0.0307,85.4,187.4
+Jen-Hsun Huang,YouTube,video,492,340,663633.25,9900.63,-0.0142,65.7,779.3
+Pengunduran Gibran,News,article,737,36,0.0,0.0,-0.1014,65.7,139.1
+Pengunduran Gibran,YouTube,comment,6765,6538,0.0,16.76,-0.0347,90.0,207.7
+Pengunduran Gibran,YouTube,video,498,212,184034.5,1289.11,0.0784,76.7,905.4
+Prabowo disadap,News,article,205,18,0.0,0.0,-0.1492,68.0,143.8
+Prabowo disadap,YouTube,comment,7301,6970,0.0,21.38,-0.2331,89.9,202.3
+Prabowo disadap,YouTube,video,494,259,192272.26,1516.35,-0.2076,76.7,905.2
+karhutla,News,article,4000,65,0.0,0.0,-0.4632,67.3,137.0
+karhutla,YouTube,comment,3500,3425,0.0,18.5,-0.4867,89.4,200.8
+karhutla,YouTube,video,500,202,104230.77,1257.97,-0.4605,73.4,909.1
